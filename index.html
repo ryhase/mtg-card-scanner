@@ -1975,6 +1975,24 @@ btnLookupCard.addEventListener("click", async function() {
   }
 });
 
+// Enterで確認・登録を進め、連続登録時は次の番号を入力しやすくする。
+document.getElementById("manualView").addEventListener("keydown", function(event) {
+  if (event.key !== "Enter" || event.isComposing) {
+    return;
+  }
+
+  if (event.target === manualSetCode) {
+    event.preventDefault();
+    manualCollectorNumber.focus();
+  } else if (event.target === manualCollectorNumber) {
+    event.preventDefault();
+    if (!btnLookupCard.disabled) btnLookupCard.click();
+  } else if (manualRegisterPanel.contains(event.target)) {
+    event.preventDefault();
+    if (!btnManualRegister.disabled) btnManualRegister.click();
+  }
+});
+
 manualStatus.addEventListener("change", toggleManualDeck);
 
 btnManualRegister.addEventListener("click", async function() {
@@ -2007,6 +2025,8 @@ btnManualRegister.addEventListener("click", async function() {
     manualLookupError.textContent = "登録しました。";
     manualRegisterPanel.style.display = "none";
     manualCard = null;
+    manualCollectorNumber.value = "";
+    manualCollectorNumber.focus();
   } catch (error) {
     manualLookupError.style.color = "#ff7777";
     manualLookupError.textContent = "登録エラー：\n" + error.message;
