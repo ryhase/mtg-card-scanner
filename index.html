@@ -443,6 +443,45 @@ button {
   border: 1px solid #2a2a2a;
 }
 
+.manual-step-heading {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.manual-shortcut {
+  margin: 10px 0 0;
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.manual-number-input {
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+}
+
+.manual-feedback {
+  min-height: 24px;
+  margin-top: 12px;
+  color: #fca5a5;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.manual-feedback.success {
+  color: #86efac;
+}
+
+.manual-feedback.error {
+  color: #fca5a5;
+}
+
+.manual-primary-action {
+  width: 100%;
+  min-height: 48px;
+}
+
 .search-summary {
   font-size: 14px;
   color: #aaa;
@@ -788,23 +827,26 @@ button {
 <div id="manualView" style="display:none;">
   <div class="search-container" style="padding: 15px 0;">
     <div class="search-panel">
+      <h2 class="manual-step-heading">① セットと番号を入力</h2>
       <div class="form-row">
         <div class="form-group flex-1">
           <label for="manualSetCode" class="form-label">セットコード：</label>
-          <input id="manualSetCode" class="form-input" placeholder="例: dmu" autocapitalize="none">
+          <input id="manualSetCode" class="form-input" placeholder="例: dmu" autocapitalize="none" autocomplete="off" spellcheck="false">
         </div>
         <div class="form-group flex-1">
           <label for="manualCollectorNumber" class="form-label">コレクター番号：</label>
-          <input id="manualCollectorNumber" class="form-input" placeholder="例: 58">
+          <input id="manualCollectorNumber" class="form-input manual-number-input" placeholder="例: 58" autocomplete="off" spellcheck="false">
         </div>
       </div>
       <div class="search-btn-row">
-        <button id="btnLookupCard" class="btn-primary" type="button">Scryfallで確認</button>
+        <button id="btnLookupCard" class="btn-primary manual-primary-action" type="button">カードを確認</button>
       </div>
-      <div id="manualLookupError" style="color:#ff7777; white-space:pre-wrap; margin-top:12px;"></div>
+      <p class="manual-shortcut">セットコード欄でEnter → 番号欄でEnter。カード確認後は、もう一度Enterで登録できます。</p>
+      <div id="manualLookupError" class="manual-feedback" role="status" aria-live="polite"></div>
     </div>
 
     <div id="manualRegisterPanel" class="search-panel" style="display:none;">
+      <h2 class="manual-step-heading">② 内容を確認して登録</h2>
       <div id="manualCardInfo" class="info"></div>
       <div class="form-group" style="margin-bottom:12px;">
         <label for="manualLanguage" class="form-label">言語：</label>
@@ -830,7 +872,8 @@ button {
         <select id="manualStatus" class="form-select"><option value="storage">ストレージ</option><option value="deck">デッキ</option><option value="case">ケース</option><option value="selling">販売中</option></select>
       </div>
       <div id="manualDeckGroup" class="form-group" style="display:none; margin-bottom:12px;"><label for="manualDeck" class="form-label">デッキ：</label><select id="manualDeck" class="form-select"></select></div>
-      <button id="btnManualRegister" class="btn-primary" type="button">✅ この内容で登録</button>
+      <button id="btnManualRegister" class="btn-primary manual-primary-action" type="button">✅ 登録</button>
+      <p class="manual-shortcut">Enterで登録します。登録後は次の番号入力に戻ります。</p>
     </div>
   </div>
 </div>
@@ -1870,6 +1913,7 @@ navManual.addEventListener("click", function() {
   scannerView.style.display = "none";
   manualView.style.display = "block";
   searchView.style.display = "none";
+  (manualSetCode.value.trim() ? manualCollectorNumber : manualSetCode).focus();
 });
 
 navSearch.addEventListener("click", function() {
@@ -1948,7 +1992,7 @@ btnLookupCard.addEventListener("click", async function() {
   try {
     btnLookupCard.disabled = true;
     btnLookupCard.textContent = "確認中…";
-    manualLookupError.style.color = "#ff7777";
+    manualLookupError.className = "manual-feedback error";
     manualLookupError.textContent = "";
     const data = await postApi("lookupCard", {
       set_code: setCode,
@@ -1959,15 +2003,14 @@ btnLookupCard.addEventListener("click", async function() {
       "</b><br>英語名: " + escapeHtml(manualCard.card_english_name || "-") +
       "<br>セット: " + escapeHtml(manualCard.set_code || "-") + " #" + escapeHtml(manualCard.collector_number || "-") +
       "<br>種別: " + escapeHtml(manualCard.type || "-");
-    manualLanguage.value = manualCard.language || "";
-    manualCount.value = "1";
-    manualFoil.value = "false";
-    manualStatus.value = "storage";
+    if (!manualLanguage.value) manualLanguage.value = manualCard.language || "";
     toggleManualDeck();
     manualRegisterPanel.style.display = "block";
+    manualLanguage.focus();
   } catch (error) {
     manualCard = null;
     manualRegisterPanel.style.display = "none";
+    manualLookupError.className = "manual-feedback error";
     manualLookupError.textContent = "検索エラー：\n" + error.message;
   } finally {
     btnLookupCard.disabled = false;
@@ -1980,6 +2023,7 @@ document.getElementById("manualView").addEventListener("keydown", function(event
   if (event.key !== "Enter" || event.isComposing) {
     return;
   }
+  if (event.target.closest("button")) return;
 
   if (event.target === manualSetCode) {
     event.preventDefault();
@@ -2021,14 +2065,14 @@ btnManualRegister.addEventListener("click", async function() {
     });
     delete card.oracle_id;
     await postApi("register", { card: card });
-    manualLookupError.style.color = "#86efac";
-    manualLookupError.textContent = "登録しました。";
+    manualLookupError.className = "manual-feedback success";
+    manualLookupError.textContent = "登録しました：" + (manualCard.card_name || manualCard.card_english_name || "カード") + "。次の番号を入力してください。";
     manualRegisterPanel.style.display = "none";
     manualCard = null;
     manualCollectorNumber.value = "";
     manualCollectorNumber.focus();
   } catch (error) {
-    manualLookupError.style.color = "#ff7777";
+    manualLookupError.className = "manual-feedback error";
     manualLookupError.textContent = "登録エラー：\n" + error.message;
   } finally {
     btnManualRegister.disabled = false;
